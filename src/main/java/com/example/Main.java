@@ -1,10 +1,10 @@
 package com.example;
 
-import com.example.dao.UserDAO;
-import com.example.dao.ProductDAO;
-import com.example.model.User;
+import com.example.dao.HibernateProductDAO;
+import com.example.dao.HibernateUserDAO;
 import com.example.model.Product;
-import com.example.util.DatabaseInitializer;
+import com.example.model.User;
+import com.example.util.HibernateUtil;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -13,141 +13,85 @@ import java.util.Optional;
 public class Main {
 
     public static void main(String[] args) {
+        System.out.println("Hibernate Integration Demo");
+
+        // Initialize DAOs
+        HibernateProductDAO productDAO = new HibernateProductDAO();
+        HibernateUserDAO userDAO = new HibernateUserDAO();
+
         try {
-            // Initialize database
-            DatabaseInitializer.initializeDatabase();
+            // Demo User Operations
+            System.out.println("\n=== User Operations ===");
 
-            // Create DAOs
-            UserDAO userDAO = new UserDAO();
-            ProductDAO productDAO = new ProductDAO();
+            // Create users
+            User user1 = new User("Juan Pérez", "juan@example.com", "password123");
+            User user2 = new User("María García", "maria@example.com", "password456");
 
-            System.out.println("=== CRUD Operations Demo ===\n");
+            userDAO.save(user1);
+            userDAO.save(user2);
+            System.out.println("Users saved successfully!");
 
-            // Demo User CRUD operations
-            demonstrateUserCRUD(userDAO);
+            // Find all users
+            List<User> allUsers = userDAO.findAll();
+            System.out.println("Total users: " + allUsers.size());
+            allUsers.forEach(user -> System.out.println("- " + user.getName() + " (" + user.getEmail() + ")"));
 
-            System.out.println("\n" + "=".repeat(50) + "\n");
+            // Find user by email
+            Optional<User> foundUser = userDAO.findByEmail("juan@example.com");
+            if (foundUser.isPresent()) {
+                System.out.println("Found user: " + foundUser.get().getName());
+            }
 
-            // Demo Product CRUD operations
-            demonstrateProductCRUD(productDAO);
+            // Demo Product Operations
+            System.out.println("\n=== Product Operations ===");
+
+            // Create products
+            Product product1 = new Product("Laptop Dell", "High-performance laptop", new BigDecimal("1299.99"), 10,
+                    "Electronics");
+            Product product2 = new Product("Mouse Logitech", "Wireless mouse", new BigDecimal("29.99"), 50,
+                    "Electronics");
+            Product product3 = new Product("Coffee Mug", "Ceramic coffee mug", new BigDecimal("9.99"), 100, "Home");
+
+            productDAO.save(product1);
+            productDAO.save(product2);
+            productDAO.save(product3);
+            System.out.println("Products saved successfully!");
+
+            // Find all products
+            List<Product> allProducts = productDAO.findAll();
+            System.out.println("Total products: " + allProducts.size());
+            allProducts.forEach(product -> System.out.println(
+                    "- " + product.getName() + " - $" + product.getPrice() + " (Stock: " + product.getStock() + ")"));
+
+            // Find products by category
+            List<Product> electronics = productDAO.findByCategory("Electronics");
+            System.out.println("\nElectronics products: " + electronics.size());
+            electronics.forEach(product -> System.out.println("- " + product.getName()));
+
+            // Find products by price range
+            List<Product> affordableProducts = productDAO.findByPriceRange(new BigDecimal("0"), new BigDecimal("50"));
+            System.out.println("\nAffordable products (under $50): " + affordableProducts.size());
+
+            // Update a product
+            if (!allProducts.isEmpty()) {
+                Product productToUpdate = allProducts.get(0);
+                productToUpdate.setStock(productToUpdate.getStock() - 1);
+                productDAO.update(productToUpdate);
+                System.out.println("Updated product stock for: " + productToUpdate.getName());
+            }
+
+            // Count entities
+            System.out.println("\nEntity counts:");
+            System.out.println("Users: " + userDAO.count());
+            System.out.println("Products: " + productDAO.count());
 
         } catch (Exception e) {
-            System.err.println("Error in main application: " + e.getMessage());
+            System.err.println("Error during demo: " + e.getMessage());
             e.printStackTrace();
+        } finally {
+            // Shutdown Hibernate
+            HibernateUtil.shutdown();
+            System.out.println("\nHibernate shutdown completed.");
         }
-    }
-
-    private static void demonstrateUserCRUD(UserDAO userDAO) {
-        System.out.println("🔹 USER CRUD OPERATIONS 🔹\n");
-
-        // CREATE - Save new users
-        System.out.println("1. Creating users...");
-        User user1 = new User("Juan Pérez", "juan@example.com", "password123");
-        User user2 = new User("María García", "maria@example.com", "password456");
-
-        user1 = userDAO.save(user1);
-        user2 = userDAO.save(user2);
-
-        System.out.println("Created user: " + user1);
-        System.out.println("Created user: " + user2);
-
-        // READ - Find by ID
-        System.out.println("\n2. Finding user by ID...");
-        Optional<User> foundUser = userDAO.findById(user1.getId());
-        if (foundUser.isPresent()) {
-            System.out.println("Found user: " + foundUser.get());
-        }
-
-        // READ - Find all users
-        System.out.println("\n3. Finding all users...");
-        List<User> allUsers = userDAO.findAll();
-        allUsers.forEach(user -> System.out.println("User: " + user));
-
-        // READ - Find by email (custom method)
-        System.out.println("\n4. Finding user by email...");
-        Optional<User> userByEmail = userDAO.findByEmail("maria@example.com");
-        if (userByEmail.isPresent()) {
-            System.out.println("Found user by email: " + userByEmail.get());
-        }
-
-        // UPDATE
-        System.out.println("\n5. Updating user...");
-        user1.setName("Juan Carlos Pérez");
-        user1.setEmail("juan.carlos@example.com");
-        User updatedUser = userDAO.update(user1);
-        System.out.println("Updated user: " + updatedUser);
-
-        // DELETE
-        System.out.println("\n7. Deleting user...");
-        boolean deleted = userDAO.deleteById(user2.getId());
-        System.out.println("User deleted: " + deleted);
-
-        // Verify deletion
-        System.out.println("\n8. Verifying deletion...");
-        List<User> remainingUsers = userDAO.findAll();
-        System.out.println("Remaining users count: " + remainingUsers.size());
-        remainingUsers.forEach(user -> System.out.println("Remaining user: " + user));
-    }
-
-    private static void demonstrateProductCRUD(ProductDAO productDAO) {
-        System.out.println("🔹 PRODUCT CRUD OPERATIONS 🔹\n");
-
-        // CREATE - Save new products
-        System.out.println("1. Creating products...");
-        Product product1 = new Product("Laptop Dell", "High-performance laptop",
-                new BigDecimal("1299.99"), 10, "Electronics");
-        Product product2 = new Product("Coffee Mug", "Ceramic coffee mug",
-                new BigDecimal("15.99"), 50, "Kitchen");
-        Product product3 = new Product("Smartphone", "Latest Android smartphone",
-                new BigDecimal("799.99"), 25, "Electronics");
-
-        product1 = productDAO.save(product1);
-        product2 = productDAO.save(product2);
-        product3 = productDAO.save(product3);
-
-        System.out.println("Created product: " + product1);
-        System.out.println("Created product: " + product2);
-        System.out.println("Created product: " + product3);
-
-        // READ - Find by ID
-        System.out.println("\n2. Finding product by ID...");
-        Optional<Product> foundProduct = productDAO.findById(product1.getId());
-        if (foundProduct.isPresent()) {
-            System.out.println("Found product: " + foundProduct.get());
-        }
-
-        // READ - Find all products
-        System.out.println("\n3. Finding all products...");
-        List<Product> allProducts = productDAO.findAll();
-        allProducts.forEach(product -> System.out.println("Product: " + product));
-
-        // READ - Find by category (custom method)
-        System.out.println("\n4. Finding products by category 'Electronics'...");
-        List<Product> electronicProducts = productDAO.findByCategory("Electronics");
-        electronicProducts.forEach(product -> System.out.println("Electronic product: " + product));
-
-        // READ - Find by price range (custom method)
-        System.out.println("\n5. Finding products in price range $10 - $100...");
-        List<Product> affordableProducts = productDAO.findByPriceRange(
-                new BigDecimal("10"), new BigDecimal("100"));
-        affordableProducts.forEach(product -> System.out.println("Affordable product: " + product));
-
-        // UPDATE
-        System.out.println("\n6. Updating product...");
-        product1.setPrice(new BigDecimal("1199.99"));
-        product1.setStock(15);
-        Product updatedProduct = productDAO.update(product1);
-        System.out.println("Updated product: " + updatedProduct);
-
-        // DELETE
-        System.out.println("\n8. Deleting product...");
-        boolean deleted = productDAO.deleteById(product2.getId());
-        System.out.println("Product deleted: " + deleted);
-
-        // Verify deletion
-        System.out.println("\n9. Verifying deletion...");
-        List<Product> remainingProducts = productDAO.findAll();
-        System.out.println("Remaining products count: " + remainingProducts.size());
-        remainingProducts.forEach(product -> System.out.println("Remaining product: " + product));
     }
 }
